@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>TypeTest — Typing Speed Test</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box}
+:root{--bg:#1a1a2e;--bg2:#16213e;--accent:#e94560;--green:#00d474;--red:#ff4757;--dim:#4a4a6a;--text:#e8e8e8;--cursor:#e94560}
+body{background:var(--bg);color:var(--text);font-family:'SF Mono','Fira Code','Cascadia Code',monospace;min-height:100vh;display:flex;flex-direction:column;align-items:center;overflow-x:hidden}
+.container{max-width:800px;width:100%;padding:24px;margin:0 auto}
+header{text-align:center;padding:40px 0 20px}
+header h1{font-size:1.6rem;font-weight:300;letter-spacing:4px;text-transform:uppercase;color:var(--text)}
+header h1 span{color:var(--accent);font-weight:700}
+.mobile-note{display:none;text-align:center;color:var(--dim);font-size:.75rem;padding:8px;border:1px solid var(--dim);border-radius:6px;margin-bottom:16px}
+@media(max-width:768px){.mobile-note{display:block}}
+
+/* Mode selector */
+.modes{display:flex;justify-content:center;gap:8px;margin-bottom:24px}
+.mode-btn{background:transparent;border:1px solid var(--dim);color:var(--dim);padding:8px 20px;border-radius:20px;cursor:pointer;font-family:inherit;font-size:.85rem;transition:all .2s}
+.mode-btn:hover{border-color:var(--text);color:var(--text)}
+.mode-btn.active{background:var(--accent);border-color:var(--accent);color:#fff}
+
+/* Stats bar */
+.stats{display:flex;justify-content:center;gap:32px;margin-bottom:24px;font-size:.9rem}
+.stat{text-align:center}
+.stat-value{font-size:1.8rem;font-weight:700;color:var(--accent)}
+.stat-label{font-size:.7rem;text-transform:uppercase;letter-spacing:2px;color:var(--dim);margin-top:2px}
+
+/* Typing area */
+.typing-area{position:relative;background:var(--bg2);border-radius:12px;padding:32px;min-height:180px;cursor:text;line-height:1.9;font-size:1.25rem;letter-spacing:.5px;user-select:none;-webkit-user-select:none;border:1px solid transparent;transition:border-color .2s}
+.typing-area:hover{border-color:#2a2a4a}
+.typing-area.focused{border-color:var(--accent)}
+.typing-area .char{transition:color .05s}
+.typing-area .char.correct{color:var(--green)}
+.typing-area .char.incorrect{color:var(--red);text-decoration:underline;text-decoration-color:var(--red)}
+.typing-area .char.current{position:relative}
+.typing-area .char.current::before{content:'';position:absolute;left:-1px;top:2px;width:2px;height:1.2em;background:var(--cursor);border-radius:1px;animation:blink 1s step-end infinite}
+.typing-area .char.pending{color:var(--dim)}
+.typing-area .overlay{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:rgba(26,26,46,.85);border-radius:12px;font-size:1.1rem;color:var(--dim);backdrop-filter:blur(2px)}
+@keyframes blink{0%,100%{opacity:1}50%{opacity:0}}
+
+/* Hidden input */
+#hiddenInput{position:absolute;left:-9999px;opacity:0}
+
+/* Results */
+.results{display:none;text-align:center;padding:40px 0}
+.results h2{font-size:1.2rem;font-weight:300;letter-spacing:3px;text-transform:uppercase;margin-bottom:32px;color:var(--dim)}
+.results-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px;margin-bottom:36px}
+.result-card{background:var(--bg2);border-radius:12px;padding:24px}
+.result-card .val{font-size:2.4rem;font-weight:700;color:var(--accent)}
+.result-card .lbl{font-size:.7rem;text-transform:uppercase;letter-spacing:2px;color:var(--dim);margin-top:4px}
+.btn-row{display:flex;justify-content:center;gap:12px;flex-wrap:wrap}
+.btn{background:var(--accent);color:#fff;border:none;padding:12px 28px;border-radius:8px;cursor:pointer;font-family:inherit;font-size:.9rem;transition:all .2s}
+.btn:hover{filter:brightness(1.15);transform:translateY(-1px)}
+.btn.secondary{background:transparent;border:1px solid var(--dim);color:var(--dim)}
+.btn.secondary:hover{border-color:var(--text);color:var(--text)}
+.toast{position:fixed;bottom:24px;left:50%;transform:translateX(-50%) translateY(80px);background:var(--green);color:#000;padding:10px 24px;border-radius:8px;font-size:.85rem;font-weight:600;transition:transform .3s;z-index:99}
+.toast.show{transform:translateX(-50%) translateY(0)}
+
+/* Leaderboard */
+.leaderboard{margin-top:40px}
+.leaderboard h3{font-size:.85rem;text-transform:uppercase;letter-spacing:3px;color:var(--dim);margin-bottom:16px;text-align:center}
+.lb-table{width:100%;border-collapse:collapse}
+.lb-table th,.lb-table td{padding:10px 16px;text-align:left;font-size:.85rem}
+.lb-table th{color:var(--dim);font-weight:400;text-transform:uppercase;letter-spacing:1px;font-size:.7rem;border-bottom:1px solid #2a2a4a}
+.lb-table td{border-bottom:1px solid #1a1a3a}
+.lb-table tr:hover td{background:rgba(233,69,96,.05)}
+.lb-empty{text-align:center;color:var(--dim);font-size:.85rem;padding:24px}
+footer{text-align:center;padding:40px 0 24px;color:var(--dim);font-size:.7rem;letter-spacing:1px}
+</style>
+</head>
+<body>
+<div class="container">
+<header>
+<h1><span>Type</span>Test</h1>
+</header>
+<div class="mobile-note">⌨️ Desktop keyboard recommended for best experience</div>
+<div class="modes">
+<button class="mode-btn" data-time="15">15s</button>
+<button class="mode-btn active" data-time="30">30s</button>
+<button class="mode-btn" data-time="60">60s</button>
+</div>
+<div class="stats">
+<div class="stat"><div class="stat-value" id="wpm">0</div><div class="stat-label">WPM</div></div>
+<div class="stat"><div class="stat-value" id="accuracy">100%</div><div class="stat-label">Accuracy</div></div>
+<div class="stat"><div class="stat-value" id="timer">30</div><div class="stat-label">Seconds</div></div>
+</div>
+<div class="typing-area" id="typingArea">
+<div class="overlay" id="overlay">Click here or start typing to begin</div>
+</div>
+<input type="text" id="hiddenInput" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false">
+<div class="results" id="results">
+<h2>Results</h2>
+<div class="results-grid">
+<div class="result-card"><div class="val" id="rWpm">0</div><div class="lbl">WPM</div></div>
+<div class="result-card"><div class="val" id="rAcc">0%</div><div class="lbl">Accuracy</div></div>
+<div class="result-card"><div class="val" id="rTime">0s</div><div class="lbl">Time</div></div>
+</div>
+<div class="btn-row">
+<button class="btn" onclick="restart()">Try Again</button>
+<button class="btn secondary" onclick="shareResult()">Share</button>
+</div>
+</div>
+<div class="leaderboard" id="leaderboard">
+<h3>Personal Bests</h3>
+<div id="lbContent"></div>
+</div>
+<footer>TypeTest — No tracking. No accounts. Just typing.</footer>
+</div>
+<div class="toast" id="toast">Copied to clipboard!</div>
+
+<script>
+const paragraphs=[
+"The quick brown fox jumps over the lazy dog near the riverbank on a warm summer afternoon.",
+"Programming is the art of telling another human what one wants the computer to do in precise detail.",
+"She sells seashells by the seashore while the waves crash gently against the sandy coastline.",
+"In the middle of difficulty lies opportunity, and those who persist will find their way through.",
+"The best time to plant a tree was twenty years ago. The second best time is right now today.",
+"A journey of a thousand miles begins with a single step taken in the right direction forward.",
+"Technology is best when it brings people together and creates meaningful connections between them.",
+"The only way to do great work is to love what you do and pour your heart into every single task.",
+"Life is what happens when you are busy making other plans and forgetting to enjoy the moment.",
+"The future belongs to those who believe in the beauty of their dreams and work hard for them.",
+"Every great developer you know got there by solving problems they were unqualified to solve at first.",
+"Code is like humor. When you have to explain it, it is bad and needs to be rewritten from scratch.",
+"The internet is becoming the town square for the global village of tomorrow and beyond.",
+"Innovation distinguishes between a leader and a follower in every industry and field of work.",
+"Simplicity is the ultimate sophistication in design, engineering, and every creative endeavor.",
+"The best error message is the one that never shows up because the code handles every edge case.",
+"Any fool can write code that a computer can understand. Good programmers write code humans understand.",
+"First solve the problem, then write the code. Planning prevents poor performance every single time.",
+"Experience is the name everyone gives to their mistakes, and wisdom comes from learning from them.",
+"Debugging is twice as hard as writing the code in the first place, so write simple clear code.",
+"Perfection is achieved not when there is nothing more to add, but when there is nothing left to take away.",
+"The most dangerous phrase in the language is we have always done it this way without questioning why.",
+"Talk is cheap. Show me the code and let the results speak for themselves in production environments.",
+"Measuring programming progress by lines of code is like measuring aircraft building progress by weight.",
+"Software is a great combination between artistry and engineering, blending creativity with logic.",
+"Keyboard warriors unite under the banner of mechanical switches and satisfying click sounds.",
+"The mountains are calling and I must go, leaving behind the noise of the city for peaceful solitude.",
+"Coffee is the fuel that powers the modern world, one cup at a time, from morning until midnight.",
+"Stars cannot shine without darkness, and diamonds cannot be polished without friction and pressure.",
+"The pen is mightier than the sword, but the keyboard is mightier than both in the digital age.",
+"Music expresses that which cannot be put into words and that which cannot remain silent forever.",
+"Not all those who wander are lost; some are simply exploring new paths and discovering hidden treasures.",
+"The only limit to our realization of tomorrow will be our doubts and hesitations of today.",
+"Imagination is more important than knowledge, for knowledge is limited but imagination circles the world.",
+"Success is not final and failure is not fatal; it is the courage to continue that truly counts.",
+"The secret of getting ahead is getting started on the most important task without any further delay.",
+"Do what you can with what you have where you are, and great things will follow in due time.",
+"The greatest glory in living lies not in never falling, but in rising every time we fall down.",
+"It is during our darkest moments that we must focus to see the light shining at the end.",
+"In three words I can sum up everything I learned about life: it goes on, no matter what happens.",
+"To be yourself in a world that is constantly trying to make you something else is the greatest accomplishment.",
+"Two things are infinite: the universe and human stupidity, and I am not sure about the universe.",
+"Be the change that you wish to see in the world, starting with small actions in your daily life.",
+"The only impossible journey is the one you never begin, so take that first step right now today.",
+"It does not matter how slowly you go as long as you do not stop moving forward toward your goal.",
+"Everything you have ever wanted is on the other side of fear, waiting for you to be brave.",
+"The mind is everything. What you think, you become. Choose your thoughts wisely and deliberately.",
+"Happiness is not something readymade. It comes from your own actions and the choices you make daily.",
+"If you want to go fast, go alone. If you want to go far, go together with good people.",
+"The best revenge is massive success achieved through hard work, dedication, and unwavering persistence.",
+"What we achieve inwardly will change outer reality, transforming the world one person at a time.",
+"You miss one hundred percent of the shots you never take, so always aim and fire with confidence.",
+"The purpose of our lives is to be happy and to spread that happiness to everyone around us.",
+"Life is really simple, but we insist on making it complicated with unnecessary worry and overthinking.",
+"Wisdom is not a product of schooling but of the lifelong attempt to acquire and apply it daily.",
+"The only true wisdom is in knowing you know nothing and remaining humble enough to keep learning.",
+"Act as if what you do makes a difference, because it does, more than you could ever imagine.",
+"What lies behind us and what lies before us are tiny matters compared to what lies within us.",
+"Typing speed improves with consistent practice and proper finger placement on the home row keys.",
+"The rain in Spain falls mainly on the plain, creating lush green landscapes across the countryside."
+];
+
+let selectedTime=30,timeLeft=30,timerInterval=null,started=false,finished=false;
+let currentText='',charIndex=0,correctChars=0,totalTyped=0,startTime=null;
+
+const typingArea=document.getElementById('typingArea');
+const hiddenInput=document.getElementById('hiddenInput');
+const overlay=document.getElementById('overlay');
+const wpmEl=document.getElementById('wpm');
+const accEl=document.getElementById('accuracy');
+const timerEl=document.getElementById('timer');
+const resultsEl=document.getElementById('results');
+
+function pickText(){
+  let t='';
+  const shuffled=[...paragraphs].sort(()=>Math.random()-.5);
+  for(let i=0;i<shuffled.length&&t.length<300;i++){
+    t+=(t?' ':'')+shuffled[i];
+  }
+  return t;
+}
+
+function renderText(){
+  let html='';
+  for(let i=0;i<currentText.length;i++){
+    let cls='pending';
+    if(i<charIndex){cls=currentText[i]===hiddenInput.value[i]?'correct':'incorrect'}
+    if(i===charIndex)cls+=' current';
+    const ch=currentText[i]===' '?'&nbsp;':currentText[i].replace(/</g,'&lt;');
+    html+=`<span class="char ${cls}">${ch}</span>`;
+  }
+  // remove overlay if started
+  const ov=typingArea.querySelector('.overlay');
+  if(ov&&started)ov.remove();
+  // keep overlay if not started
+  if(!started){
+    typingArea.innerHTML=html+(overlay.parentNode?'':'');
+    if(!typingArea.querySelector('.overlay'))typingArea.insertAdjacentHTML('beforeend',`<div class="overlay" id="overlay">Click here or start typing to begin</div>`);
+  }else{
+    typingArea.innerHTML=html;
+  }
+}
+
+function startTest(){
+  if(started||finished)return;
+  started=true;
+  startTime=Date.now();
+  typingArea.classList.add('focused');
+  const ov=typingArea.querySelector('.overlay');
+  if(ov)ov.remove();
+  timerInterval=setInterval(()=>{
+    const elapsed=Math.floor((Date.now()-startTime)/1000);
+    timeLeft=Math.max(0,selectedTime-elapsed);
+    timerEl.textContent=timeLeft;
+    updateStats();
+    if(timeLeft<=0)endTest();
+  },200);
+  renderText();
+}
+
+function updateStats(){
+  if(!started)return;
+  const elapsed=(Date.now()-startTime)/60000;
+  if(elapsed<=0)return;
+  const wordsTyped=correctChars/5;
+  const wpm=Math.round(wordsTyped/elapsed);
+  const acc=totalTyped>0?Math.round((correctChars/totalTyped)*100):100;
+  wpmEl.textContent=Math.max(0,wpm);
+  accEl.textContent=acc+'%';
+}
+
+function endTest(){
+  finished=true;
+  clearInterval(timerInterval);
+  typingArea.classList.remove('focused');
+  hiddenInput.blur();
+  const elapsed=(Date.now()-startTime)/60000;
+  const wpm=Math.round((correctChars/5)/elapsed);
+  const acc=totalTyped>0?Math.round((correctChars/totalTyped)*100):100;
+  document.getElementById('rWpm').textContent=wpm;
+  document.getElementById('rAcc').textContent=acc+'%';
+  document.getElementById('rTime').textContent=selectedTime+'s';
+  resultsEl.style.display='block';
+  typingArea.style.display='none';
+  document.querySelector('.stats').style.display='none';
+  saveScore(wpm,acc,selectedTime);
+  renderLeaderboard();
+}
+
+function restart(){
+  started=false;finished=false;charIndex=0;correctChars=0;totalTyped=0;startTime=null;
+  timeLeft=selectedTime;clearInterval(timerInterval);
+  hiddenInput.value='';
+  timerEl.textContent=selectedTime;
+  wpmEl.textContent='0';accEl.textContent='100%';
+  resultsEl.style.display='none';
+  typingArea.style.display='';
+  document.querySelector('.stats').style.display='';
+  currentText=pickText();
+  renderText();
+  hiddenInput.focus();
+}
+
+function shareResult(){
+  const wpm=document.getElementById('rWpm').textContent;
+  const acc=document.getElementById('rAcc').textContent;
+  const t=`⌨️ TypeTest Result\n${wpm} WPM | ${acc} Accuracy | ${selectedTime}s\nhttps://satoshi891102.github.io/typetest`;
+  navigator.clipboard.writeText(t).then(()=>{
+    const toast=document.getElementById('toast');
+    toast.classList.add('show');
+    setTimeout(()=>toast.classList.remove('show'),2000);
+  });
+}
+
+function saveScore(wpm,acc,time){
+  const scores=JSON.parse(localStorage.getItem('typetest_scores')||'[]');
+  scores.push({wpm,acc,time,date:new Date().toISOString()});
+  scores.sort((a,b)=>b.wpm-a.wpm);
+  localStorage.setItem('typetest_scores',JSON.stringify(scores.slice(0,20)));
+}
+
+function renderLeaderboard(){
+  const scores=JSON.parse(localStorage.getItem('typetest_scores')||'[]');
+  const el=document.getElementById('lbContent');
+  if(!scores.length){el.innerHTML='<div class="lb-empty">No scores yet. Start typing!</div>';return}
+  let html='<table class="lb-table"><thead><tr><th>#</th><th>WPM</th><th>Accuracy</th><th>Mode</th><th>Date</th></tr></thead><tbody>';
+  scores.slice(0,10).forEach((s,i)=>{
+    const d=new Date(s.date);
+    html+=`<tr><td>${i+1}</td><td style="color:var(--accent);font-weight:700">${s.wpm}</td><td>${s.acc}%</td><td>${s.time}s</td><td>${d.toLocaleDateString()}</td></tr>`;
+  });
+  html+='</tbody></table>';
+  el.innerHTML=html;
+}
+
+// Mode buttons
+document.querySelectorAll('.mode-btn').forEach(btn=>{
+  btn.addEventListener('click',()=>{
+    document.querySelectorAll('.mode-btn').forEach(b=>b.classList.remove('active'));
+    btn.classList.add('active');
+    selectedTime=parseInt(btn.dataset.time);
+    restart();
+  });
+});
+
+// Input handling
+hiddenInput.addEventListener('input',()=>{
+  if(!started)startTest();
+  const val=hiddenInput.value;
+  const newIndex=val.length;
+  if(newIndex>charIndex){
+    for(let i=charIndex;i<newIndex;i++){
+      totalTyped++;
+      if(val[i]===currentText[i])correctChars++;
+    }
+  }
+  charIndex=newIndex;
+  if(charIndex>=currentText.length){endTest();return}
+  renderText();
+  updateStats();
+});
+
+typingArea.addEventListener('click',()=>{hiddenInput.focus();typingArea.classList.add('focused')});
+hiddenInput.addEventListener('blur',()=>typingArea.classList.remove('focused'));
+document.addEventListener('keydown',(e)=>{
+  if(finished)return;
+  if(e.key.length===1&&!e.ctrlKey&&!e.metaKey){hiddenInput.focus()}
+});
+
+// Prevent backspace from changing charIndex incorrectly — disable it
+hiddenInput.addEventListener('keydown',(e)=>{
+  if(e.key==='Backspace'||e.key==='Delete'){e.preventDefault()}
+  if(e.key==='Tab'){e.preventDefault();restart()}
+});
+
+// Init
+currentText=pickText();
+renderText();
+renderLeaderboard();
+</script>
+</body>
+</html>
